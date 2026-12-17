@@ -1,5 +1,5 @@
 /* ===== SOZLAMA: Apps Script "Deploy" qilgandan keyin olingan /exec manzilini qo'ying ===== */
-const API_URL = 'https://script.google.com/macros/s/SIZNING_DEPLOY_ID/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzRZ88JOnPArzVxwltaavIbUy7_NLcfYERMswWBk_BEU60yd2V-m-3zXgu53_Rrcq40/exec';
 
 const tg = window.Telegram?.WebApp;
 const initData = tg?.initData || '';
