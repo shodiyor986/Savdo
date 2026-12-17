@@ -1,32 +1,102 @@
-/* ===== SOZLAMA: Apps Script "Deploy" dan olingan /exec manzili ===== */
+/*****************************************************************************
+ * SAVDO VA QARZ DAFTARI — app.js (to'liq versiya)
+ *
+ * Tuzilishi:
+ *  1. Sozlamalar va holat (state)
+ *  2. Yordamchi funksiyalar
+ *  3. Mavzu (kunduzgi / tungi rejim)
+ *  4. Xabarlar va xato oynalari
+ *  5. Server bilan aloqa (api)
+ *  6. Navigatsiya
+ *  7. Profil, kasb va mahsulotlar
+ *  8. Savdo
+ *  9. Qarzlar jadvali, harflar va qidiruv
+ * 10. Qarz qo'shish oynasi va mijoz takliflari
+ * 11. To'lov oynasi
+ * 12. Bosh sahifa va statistika
+ * 13. Ishga tushirish
+ *****************************************************************************/
+
+
+/* =========================================================================
+   1. SOZLAMALAR VA HOLAT
+   ========================================================================= */
+
+// Apps Script Web App manzili (Deploy dan olingan /exec)
 const API_URL = 'https://script.google.com/macros/s/AKfycbzRZ88JOnPArzVxwltaavIbUy7_NLcfYERMswWBk_BEU60yd2V-m-3zXgu53_Rrcq40/exec';
 
+// Telegram Web App obyekti (Telegram ichida ochilmasa, undefined bo'ladi)
 const tg = window.Telegram?.WebApp;
+
+// Telegram imzosi uchun ma'lumot. Serverga har so'rovda yuboriladi.
 const initData = tg?.initData || '';
 
+// A–Z harflari (qarzlar bo'limidagi filtr uchun)
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-// Ilovaning holati (state)
+// Ilovaning joriy holati
 const state = {
-  profile: null,     // foydalanuvchi profili (kasb, rasm)
-  products: [],      // saqlangan mahsulotlar
-  debts: [],         // barcha qarzlar
-  letter: '',        // tanlangan harf filtri
-  query: '',         // qidiruv matni
-  pick: null,        // qarz oynasida tanlangan mavjud mijoz
-  suggest: [],       // taklif qilingan mijozlar ro'yxati
-  payTarget: null    // to'lov qilinayotgan qarz
+  profile: null,    // foydalanuvchi profili (kasb, rasm, ism)
+  products: [],     // saqlangan mahsulotlar ro'yxati
+  debts: [],        // barcha qarzlar ro'yxati
+  letter: '',       // tanlangan harf filtri ("" bo'lsa barchasi)
+  query: '',        // qidiruv matni
+  pick: null,       // qarz oynasida tanlangan mavjud mijoz
+  suggest: [],      // mijoz takliflari ro'yxati
+  payTarget: null   // to'lov qilinayotgan qarz yozuvi
 };
 
-/* ===== YORDAMCHILAR ===== */
-const $ = s => document.querySelector(s);
+
+/* =========================================================================
+   2. YORDAMCHI FUNKSIYALAR
+   ========================================================================= */
+
+/**
+ * Element tanlash uchun qisqa yo'l (document.querySelector).
+ * @param {string} selector - CSS selektor
+ * @return {Element|null} topilgan element
+ */
+const $ = selector => document.querySelector(selector);
+
+/**
+ * HTML xavfsizligi uchun maxsus belgilarni almashtiradi (XSS dan himoya).
+ * @param {*} s - matn yoki qiymat
+ * @return {string} xavfsiz matn
+ */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * Sonni minglar orasiga bo'shliq qo'yib formatlaydi.
+ * @param {number|string} n - son
+ * @return {string} masalan "1 500 000"
+ */
 const fmt = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/**
+ * Sonni so'm belgisi bilan qaytaradi.
+ * @param {number|string} n - summa
+ * @return {string} masalan "1 500 so'm"
+ */
 const som = n => fmt(n) + " so'm";
+
+/**
+ * Matnning birinchi harfini katta harfga aylantirib qaytaradi (harf filtri uchun).
+ * @param {string} name - ism
+ * @return {string} bitta katta harf yoki bo'sh satr
+ */
 const firstLetter = name => String(name || '').trim().charAt(0).toUpperCase();
 
-/* ===== MAVZU: Telegram kunduzgi/tungi rejimiga moslashadi ===== */
+
+/* =========================================================================
+   3. MAVZU (KUNDUZGI / TUNGI REJIM)
+   Telegram sozlamasiga qarab <html data-theme="..."> o'zgaradi.
+   ========================================================================= */
+
+/**
+ * Berilgan rangsxemani sahifaga qo'llaydi va Telegram sarlavha rangini moslaydi.
+ * @param {string} scheme - "dark" yoki "light"
+ */
 function applyScheme(scheme) {
   document.documentElement.dataset.theme = scheme === 'dark' ? 'dark' : 'light';
   try {
@@ -34,17 +104,29 @@ function applyScheme(scheme) {
       tg.setHeaderColor('bg_color');
       tg.setBackgroundColor('bg_color');
     }
-  } catch (e) { /* eski Telegram versiyalari */ }
+  } catch (e) {
+    // Eski Telegram versiyalarida bu funksiyalar bo'lmaydi, shuning uchun e'tiborsiz qoldiramiz
+  }
 }
 
-/** Boshlang'ich mavzuni va o'zgarishlarni kuzatadi */
+/**
+ * Boshlang'ich mavzuni o'rnatadi va Telegram mavzusi o'zgarganda uni kuzatadi.
+ */
 function initTheme() {
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  applyScheme(tg?.colorScheme || (dark ? 'dark' : 'light'));
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  applyScheme(tg?.colorScheme || (prefersDark ? 'dark' : 'light'));
   tg?.onEvent?.('themeChanged', () => applyScheme(tg.colorScheme));
 }
 
-/* ===== XABARLAR ===== */
+
+/* =========================================================================
+   4. XABARLAR VA XATO OYNALARI
+   ========================================================================= */
+
+/**
+ * Ekran pastida qisqa xabar (toast) ko'rsatadi, 2.6 soniyadan keyin yashiradi.
+ * @param {string} msg - xabar matni
+ */
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
@@ -53,26 +135,45 @@ function toast(msg) {
   toast._t = setTimeout(() => t.classList.add('hidden'), 2600);
 }
 
+/**
+ * Ekran yuqorisida qizil xato xabarini ko'rsatadi (masalan, ulanish yo'q bo'lsa).
+ * @param {string} msg - xato matni
+ */
 function showError(msg) {
   const b = $('#errorBox');
   b.textContent = msg;
   b.classList.remove('hidden');
 }
 
-/** Tasdiqlash oynasi. Javob true yoki false bo'lib qaytadi */
+/**
+ * Foydalanuvchidan tasdiq so'raydi. Telegram ichida o'zining oynasini ishlatadi.
+ * @param {string} msg - savol matni
+ * @return {Promise<boolean>} foydalanuvchi "ha" desa true
+ */
 const ask = msg => new Promise(resolve => {
   if (tg?.showConfirm) tg.showConfirm(msg, resolve);
   else resolve(confirm(msg));
 });
 
-/* ===== API ===== */
+
+/* =========================================================================
+   5. SERVER BILAN ALOQA
+   ========================================================================= */
+
 /**
- * Apps Script ga so'rov yuboradi.
- * @param {string} action - amal nomi
- * @param {Object} payload - parametrlar
+ * Apps Script ga so'rov yuboradi va javobni tekshiradi.
+ * Ulanish, sozlama va server xatolarini alohida tushunarli xabar bilan qaytaradi.
+ * @param {string} action - amal nomi (init, profile, addSale, ...)
+ * @param {Object} payload - amal parametrlari
  * @return {*} javobdagi data qismi
  */
 async function api(action, payload = {}) {
+  // 1) API_URL to'g'ri sozlanganini tekshiramiz
+  if (!API_URL || API_URL.includes('SIZNING_DEPLOY_ID')) {
+    throw new Error("app.js da API_URL sozlanmagan. Apps Script /exec manzilini qo'ying");
+  }
+
+  // 2) So'rovni yuboramiz
   let res;
   try {
     res = await fetch(API_URL, {
@@ -80,14 +181,30 @@ async function api(action, payload = {}) {
       body: JSON.stringify({ action, payload, initData })
     });
   } catch (e) {
-    throw new Error("Internetga ulanishda xatolik. Qayta urinib ko'ring");
+    console.error('Fetch xatosi:', e);
+    throw new Error("Serverga ulanib bo'lmadi. API_URL va Deploy da 'Anyone' tanlanganini tekshiring");
   }
-  const data = await res.json();
+
+  // 3) Javobni JSON sifatida o'qiymiz (Google login sahifasi kelsa, JSON bo'lmaydi)
+  let data;
+  try {
+    data = await res.json();
+  } catch (e) {
+    console.error('JSON xatosi:', e);
+    throw new Error("Server noto'g'ri javob qaytardi. Deploy da 'Who has access: Anyone' ekanini tekshiring");
+  }
+
+  // 4) Server xatosi bo'lsa, uning matnini ko'rsatamiz
   if (!data.ok) throw new Error(data.error || 'Xatolik yuz berdi');
   return data.data;
 }
 
-/* ===== NAVIGATSIYA ===== */
+
+/* =========================================================================
+   6. NAVIGATSIYA
+   ========================================================================= */
+
+// Har bir tab ochilganda qaysi ma'lumot yuklanishi
 const loaders = {
   'tab-home': () => Promise.all([loadProfile(), loadDashboard()]),
   'tab-sales': () => loadSales(),
@@ -96,26 +213,37 @@ const loaders = {
 };
 
 /**
- * Tabni ko'rsatadi va uning ma'lumotlarini yangilaydi.
- * @param {string} id - tab elementi ID si
+ * Berilgan tabni ko'rsatadi, pastki menyudagi tugmani faollashtiradi va ma'lumotni yangilaydi.
+ * @param {string} id - tab elementi ID si (masalan "tab-sales")
  */
 function showTab(id) {
-  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === id));
-  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.tab').forEach(s =>
+    s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('.nav button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === id));
   window.scrollTo(0, 0);
   loaders[id]?.().catch(err => toast(err.message));
 }
 
+// Pastki menyu va "data-tab" tugmalari
 document.querySelectorAll('[data-tab]').forEach(btn =>
   btn.addEventListener('click', () => showTab(btn.dataset.tab)));
 
-/* ===== PROFIL VA KASB ===== */
-/** Profil ma'lumotlarini yuklaydi va kasb ro'yxatini to'ldiradi */
+
+/* =========================================================================
+   7. PROFIL, KASB VA MAHSULOTLAR
+   ========================================================================= */
+
+/**
+ * Foydalanuvchi profilini yuklaydi: ism, rasm, username, kasb ro'yxati.
+ */
 async function loadProfile() {
   const p = await api('profile');
   state.profile = p;
 
   $('#userName').textContent = p.ism;
+
+  // Rasm bo'lsa ko'rsatamiz, bo'lmasa ism bosh harfi
   const av = $('#avatar');
   if (p.rasm) av.innerHTML = `<img src="${p.rasm}" alt="Profil rasmi">`;
   else av.textContent = (p.ism || '?').charAt(0).toUpperCase();
@@ -127,18 +255,27 @@ async function loadProfile() {
     <div class="info-row"><span>Kasb</span><b>${esc(p.kasb || 'Tanlanmagan')}</b></div>
     <div class="info-row"><span>Ro'yxatdan o'tgan</span><b>${esc(p.royxatdan)}</b></div>`;
 
+  // Kasb tanlash ro'yxatini to'ldiramiz
   $('#kasbSelect').innerHTML =
     '<option value="">— Kasbni tanlang —</option>' +
-    p.kasblar.map(k => `<option value="${esc(k)}" ${k === p.kasb ? 'selected' : ''}>${esc(k)}</option>`).join('');
+    p.kasblar.map(k =>
+      `<option value="${esc(k)}" ${k === p.kasb ? 'selected' : ''}>${esc(k)}</option>`
+    ).join('');
 
   updateUnitUI();
 }
 
-/** Kasb qassob bo'lsa, birlik (kg/dona) tanlovi ko'rsatiladi */
+/**
+ * Foydalanuvchi qassobmi, tekshiradi.
+ * @return {boolean} qassob bo'lsa true
+ */
 function isQassob() {
   return state.profile?.kasb === 'Qassob';
 }
 
+/**
+ * Kasbga qarab kg/dona tanlovini ko'rsatadi yoki yashiradi.
+ */
 function updateUnitUI() {
   const q = isQassob();
   $('#unitWrap').classList.toggle('hidden', !q);
@@ -146,18 +283,20 @@ function updateUnitUI() {
   syncQtyLabel();
 }
 
-/** Miqdor yorlig'ini tanlangan birlikka moslaydi */
+/**
+ * Miqdor yorlig'ini tanlangan birlikka moslaydi ("Miqdor (kg)" yoki "Miqdor (dona)").
+ */
 function syncQtyLabel() {
   const unit = isQassob() && $('#unitSelect').value === 'kg' ? 'kg' : 'dona';
   $('#qtyLabel').firstChild.textContent = 'Miqdor (' + unit + ')\n';
 }
 
+// Kasb o'zgarganda serverga saqlaymiz
 $('#kasbSelect').addEventListener('change', async e => {
   const kasb = e.target.value;
   if (!kasb) return toast('Kasbni tanlang');
   try {
     await api('setKasb', { kasb });
-    state.profile.kasb = kasb;
     toast('Kasb saqlandi');
     await loadProfile();
   } catch (err) {
@@ -165,23 +304,30 @@ $('#kasbSelect').addEventListener('change', async e => {
   }
 });
 
+// Birlik (kg/dona) o'zgarganda miqdor yorlig'i yangilanadi
 $('#unitSelect').addEventListener('change', syncQtyLabel);
 
-/* ===== MAHSULOTLAR ===== */
-/** Mahsulotlar ro'yxatini yuklaydi va savdo tanlovi hamda profil ro'yxatini yangilaydi */
+/**
+ * Mahsulotlarni serverdan yuklaydi, savdo tanlov ro'yxatini va profil ro'yxatini yangilaydi.
+ */
 async function loadProducts() {
   state.products = await api('products');
 
+  // Savdo formasidagi tanlash ro'yxati
   const sel = $('#productSelect');
-  const cur = sel.value;
+  const current = sel.value;
   sel.innerHTML = '<option value="">— Mahsulotni tanlang —</option>' +
-    state.products.map(p => `<option value="${esc(p.nomi)}">${esc(p.nomi)}</option>`).join('');
-  if (cur) sel.value = cur;
+    state.products.map(p =>
+      `<option value="${esc(p.nomi)}">${esc(p.nomi)}</option>`
+    ).join('');
+  if (current) sel.value = current;
 
   renderProducts();
 }
 
-/** Profildagi mahsulotlar ro'yxatini chizadi */
+/**
+ * Profil bo'limidagi mahsulotlar ro'yxatini chizadi.
+ */
 function renderProducts() {
   $('#productsList').innerHTML = state.products.length
     ? state.products.map(p => `
@@ -195,7 +341,8 @@ function renderProducts() {
 }
 
 /**
- * Mahsulotni serverga saqlaydi va ro'yxatni yangilaydi.
+ * Mahsulot nomini serverga saqlaydi va ro'yxatni yangilaydi.
+ * Nom allaqachon bo'lsa, server mavjudini qaytaradi.
  * @param {string} name - mahsulot nomi
  * @return {string} saqlangan nom
  */
@@ -205,7 +352,7 @@ async function saveProduct(name) {
   return r.product.nomi;
 }
 
-// Profil bo'limidan mahsulot qo'shish
+// Profil bo'limida yangi mahsulot qo'shish
 $('#addProductBtn').addEventListener('click', async () => {
   const name = $('#newProductInput').value.trim();
   if (!name) return toast('Mahsulot nomini yozing');
@@ -218,7 +365,7 @@ $('#addProductBtn').addEventListener('click', async () => {
   }
 });
 
-// Profil bo'limidan mahsulotni o'chirish
+// Profil bo'limida mahsulotni ro'yxatdan o'chirish
 $('#productsList').addEventListener('click', async e => {
   const id = e.target.closest('[data-del-prod]')?.dataset.delProd;
   if (!id) return;
@@ -232,27 +379,14 @@ $('#productsList').addEventListener('click', async e => {
   }
 });
 
-// Savdo bo'limida yangi mahsulot nomini qo'shish (✏️ tugmasi)
-$('#newProdBtn').addEventListener('click', () => {
-  $('#newProdRow').classList.toggle('hidden');
-});
 
-$('#salesProdSave').addEventListener('click', async () => {
-  const name = $('#salesProdInput').value.trim();
-  if (!name) return toast('Mahsulot nomini yozing');
-  try {
-    const saved = await saveProduct(name);
-    $('#productSelect').value = saved;
-    $('#salesProdInput').value = '';
-    $('#newProdRow').classList.add('hidden');
-    toast('Mahsulot saqlandi');
-  } catch (err) {
-    toast(err.message);
-  }
-});
+/* =========================================================================
+   8. SAVDO
+   ========================================================================= */
 
-/* ===== SAVDO ===== */
-/** Savdo ro'yxatini yuklaydi (mahsulotlar bilan birga) */
+/**
+ * Savdo tabini yuklaydi: mahsulotlar va so'nggi savdolar ro'yxati.
+ */
 async function loadSales() {
   await loadProducts();
   const list = await api('sales');
@@ -275,6 +409,26 @@ async function loadSales() {
   }).join('') : '<p class="empty">Hozircha savdo yo\'q</p>';
 }
 
+// ✏️ tugmasi: yangi mahsulot nomi qatorini ko'rsatadi yoki yashiradi
+$('#newProdBtn').addEventListener('click', () => {
+  $('#newProdRow').classList.toggle('hidden');
+});
+
+// Savdo formasidan yangi mahsulotni saqlash va uni tanlab qo'yish
+$('#salesProdSave').addEventListener('click', async () => {
+  const name = $('#salesProdInput').value.trim();
+  if (!name) return toast('Mahsulot nomini yozing');
+  try {
+    const saved = await saveProduct(name);
+    $('#productSelect').value = saved;
+    $('#salesProdInput').value = '';
+    $('#newProdRow').classList.add('hidden');
+    toast('Mahsulot saqlandi');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
 // Savdo formasini yuborish
 $('#saleForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -288,16 +442,20 @@ $('#saleForm').addEventListener('submit', async e => {
     narx: form.narx.value,
     izoh: form.izoh.value
   };
+
   if (!payload.mahsulot) return toast("Mahsulotni tanlang yoki yangisini qo'shing");
 
   btn.disabled = true;
   try {
     const r = await api('addSale', payload);
     toast('Saqlandi: ' + som(r.total));
+
+    // Formani tozalaymiz
     form.reset();
     form.miqdor.value = 1;
     $('#productSelect').value = '';
     updateUnitUI();
+
     await Promise.all([loadSales(), loadDashboard()]);
   } catch (err) {
     toast(err.message);
@@ -306,7 +464,7 @@ $('#saleForm').addEventListener('submit', async e => {
   }
 });
 
-// Savdo o'chirish
+// Savdo yozuvini o'chirish (Sheets dan o'chirilmaydi, faqat belgilanadi)
 $('#salesList').addEventListener('click', async e => {
   const id = e.target.closest('[data-del-sale]')?.dataset.delSale;
   if (!id) return;
@@ -320,22 +478,33 @@ $('#salesList').addEventListener('click', async e => {
   }
 });
 
-/* ===== QARZLAR JADVALI, HARFLAR VA QIDIRUV ===== */
-/** Qarzlarni serverdan yuklaydi va jadvalni yangilaydi */
+
+/* =========================================================================
+   9. QARZLAR JADVALI, HARFLAR VA QIDIRUV
+   ========================================================================= */
+
+/**
+ * Qarzlar tabini yuklaydi: ma'lumotni serverdan oladi, harflarni va jadvalni chizadi.
+ */
 async function loadDebts() {
   state.debts = await api('debts');
   markLetters();
   renderDebts();
 }
 
-/** Harflar tugmalarini yaratadi (ilova ochilganda bir marta) */
+/**
+ * A–Z harflar tugmalarini yaratadi (ilova ochilganda bir marta).
+ */
 function buildLetters() {
   $('#letters').innerHTML = LETTERS
     .map(L => `<button type="button" data-letter="${L}">${L}</button>`)
     .join('');
 }
 
-/** Ma'lumoti yo'q harflarni xiralashtiradi, tanlangan harfni belgilaydi */
+/**
+ * Qarzi bor harflarni ko'rsatadi, qarzi yo'q harflarni xiralashtiradi.
+ * Tanlangan harfni faol holatda belgilaydi.
+ */
 function markLetters() {
   const have = new Set(state.debts.map(d => firstLetter(d.mijoz)));
   document.querySelectorAll('#letters button').forEach(b => {
@@ -345,9 +514,9 @@ function markLetters() {
 }
 
 /**
- * Bitta qarz uchun jadval qatorini qaytaradi.
+ * Bitta qarz yozuvi uchun jadval qatorini HTML ko'rinishida qaytaradi.
  * @param {Object} d - qarz yozuvi
- * @return {string} HTML satr
+ * @return {string} <tr> HTML matni
  */
 function debtRow(d) {
   const closed = d.holat === 'yopildi';
@@ -367,7 +536,9 @@ function debtRow(d) {
     </tr>`;
 }
 
-/** Harf va qidiruv filtrlarini qo'llab, jadvalni chizadi (alifbo tartibida) */
+/**
+ * Harf va qidiruv filtrlarini qo'llab, qarzlar jadvalini alifbo tartibida chizadi.
+ */
 function renderDebts() {
   const q = state.query.trim().toLowerCase();
 
@@ -383,11 +554,11 @@ function renderDebts() {
   $('#debtRows').innerHTML = rows.map(debtRow).join('');
 
   const empty = $('#debtEmpty');
-  empty.textContent = state.debts.length ? 'Qidiruv bo\'yicha topilmadi' : "Qarzlar yo'q";
+  empty.textContent = state.debts.length ? "Qidiruv bo'yicha topilmadi" : "Qarzlar yo'q";
   empty.classList.toggle('hidden', rows.length > 0);
 }
 
-// Harf tugmalari: bosilsa shu harf bilan boshlanuvchilar chiqadi, qayta bosilsa filtr olinadi
+// A–Z harf tugmalari: bosilsa shu harf bilan boshlanuvchilar chiqadi, qayta bosilsa filtr olinadi
 $('#letters').addEventListener('click', e => {
   const b = e.target.closest('[data-letter]');
   if (!b) return;
@@ -397,13 +568,13 @@ $('#letters').addEventListener('click', e => {
   renderDebts();
 });
 
-// Qidiruv: yozilgan matn bo'yicha jadval filtrlanadi
+// Qidiruv maydoni: har harf yozilganda jadval filtrlanadi
 $('#debtSearch').addEventListener('input', e => {
   state.query = e.target.value;
   renderDebts();
 });
 
-// Jadvaldagi To'lov va O'chirish tugmalari
+// Jadvaldagi "To'lov" va "O'chirish" tugmalari
 $('#debtRows').addEventListener('click', async e => {
   const payId = e.target.closest('[data-pay]')?.dataset.pay;
   const delId = e.target.closest('[data-del-debt]')?.dataset.delDebt;
@@ -422,9 +593,13 @@ $('#debtRows').addEventListener('click', async e => {
   }
 });
 
-/* ===== QARZ QO'SHISH OYNASI ===== */
+
+/* =========================================================================
+   10. QARZ QO'SHISH OYNASI VA MIJOZ TAKLIFLARI
+   ========================================================================= */
+
 /**
- * Mijozlarning takrorsiz ro'yxatini qaytaradi (eng oxirgi telefon bilan).
+ * Qarzlar ro'yxatidan takrorsiz mijozlarni ajratib oladi (eng oxirgi telefon bilan).
  * @return {Array<Object>} [{ mijoz, telefon }]
  */
 function uniqueClients() {
@@ -440,7 +615,9 @@ function uniqueClients() {
   return [...map.values()];
 }
 
-/** Qarz oynasini ochadi. Yangi mijoz rejimida boshlanadi */
+/**
+ * Qarz qo'shish oynasini ochadi. Har safar yangi mijoz rejimida boshlanadi.
+ */
 function openDebtModal() {
   state.pick = null;
   $('#debtForm').reset();
@@ -451,12 +628,15 @@ function openDebtModal() {
   $('#mijozInput').focus();
 }
 
+/**
+ * Qarz qo'shish oynasini yopadi.
+ */
 function closeDebtModal() {
   $('#debtModal').classList.add('hidden');
 }
 
 /**
- * Yangi mijoz maydonlarini yoki tanlangan mijoz kartasini ko'rsatadi.
+ * Oynada yangi mijoz maydonlarini yoki tanlangan mijoz kartasini ko'rsatadi.
  * @param {boolean} newMode - true bo'lsa yangi mijoz maydonlari ko'rinadi
  */
 function showNewClient(newMode) {
@@ -465,7 +645,7 @@ function showNewClient(newMode) {
 }
 
 /**
- * Mavjud mijozni tanlaydi: faqat qarz summasi so'raladi.
+ * Mavjud mijozni tanlaydi. Shundan keyin faqat qarz summasi so'raladi.
  * @param {Object} c - { mijoz, telefon }
  */
 function pickClient(c) {
@@ -477,8 +657,10 @@ function pickClient(c) {
   $('#debtForm').summa.focus();
 }
 
-// Qarz qo'shish tugmalari (bosh sahifa va qarzlar bo'limi)
-document.querySelectorAll('.open-debt').forEach(b => b.addEventListener('click', openDebtModal));
+// "+ Qarz qo'shish" tugmalari (bosh sahifa va qarzlar bo'limi)
+document.querySelectorAll('.open-debt').forEach(b =>
+  b.addEventListener('click', openDebtModal));
+
 $('#debtCancel').addEventListener('click', closeDebtModal);
 
 // Ism yozilganda mavjud mijozlar bo'yicha takliflar chiqadi
@@ -500,17 +682,18 @@ $('#mijozInput').addEventListener('input', e => {
       <b>${esc(c.mijoz)}</b>
       <small>${esc(c.telefon || "Telefon yo'q")}</small>
     </button>`).join('');
+
   box.classList.toggle('hidden', !state.suggest.length);
 });
 
-// Taklifni bosganda mijoz tanlanadi
+// Taklifdan birini bosganda mijoz tanlanadi
 $('#suggest').addEventListener('click', e => {
   const idx = e.target.closest('[data-idx]')?.dataset.idx;
   if (idx === undefined) return;
   pickClient(state.suggest[Number(idx)]);
 });
 
-// Tanlangan mijozni bekor qilish
+// Tanlangan mijozni bekor qilib, yangi mijoz kiritishga qaytadi
 $('#unpickBtn').addEventListener('click', () => {
   state.pick = null;
   $('#mijozInput').value = '';
@@ -518,7 +701,7 @@ $('#unpickBtn').addEventListener('click', () => {
   $('#mijozInput').focus();
 });
 
-// Qarzni saqlash. Sana har doim saqlash paytidagi bugungi sana bo'ladi
+// Qarzni saqlash. Sana har doim saqlash paytidagi bugungi sana bo'ladi (server belgilaydi)
 $('#debtForm').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;
@@ -548,9 +731,13 @@ $('#debtForm').addEventListener('submit', async e => {
   }
 });
 
-/* ===== TO'LOV OYNASI ===== */
+
+/* =========================================================================
+   11. TO'LOV OYNASI
+   ========================================================================= */
+
 /**
- * To'lov oynasini ochadi.
+ * To'lov oynasini tanlangan qarz uchun ochadi.
  * @param {string} id - qarz ID si
  */
 function openPay(id) {
@@ -563,18 +750,25 @@ function openPay(id) {
   $('#payInput').focus();
 }
 
+/**
+ * To'lov oynasini yopadi va tanlovni tozalaydi.
+ */
 function closePay() {
   $('#payModal').classList.add('hidden');
   state.payTarget = null;
 }
 
 $('#payCancel').addEventListener('click', closePay);
+
+// "To'liq to'landi" tugmasi qoldiq summasini maydonga qo'yadi
 $('#payFull').addEventListener('click', () => {
   if (state.payTarget) $('#payInput').value = state.payTarget.qoldiq;
 });
 
+// To'lovni saqlash
 $('#payOk').addEventListener('click', async () => {
   if (!state.payTarget) return closePay();
+
   const amount = Number($('#payInput').value);
   if (!(amount > 0)) return toast("Summani to'g'ri kiriting");
 
@@ -592,8 +786,14 @@ $('#payOk').addEventListener('click', async () => {
   }
 });
 
-/* ===== BOSH SAHIFA VA STATISTIKA ===== */
-/** Bugungi, oylik savdo va ochiq qarzlar ko'rsatkichlarini yangilaydi */
+
+/* =========================================================================
+   12. BOSH SAHIFA VA STATISTIKA
+   ========================================================================= */
+
+/**
+ * Bosh sahifadagi bugungi savdo, oylik savdo va ochiq qarzlar ko'rsatkichlarini yangilaydi.
+ */
 async function loadDashboard() {
   const d = await api('dashboard');
   $('#todayTotal').textContent = som(d.todayTotal);
@@ -604,7 +804,9 @@ async function loadDashboard() {
   $('#debtCount').textContent = d.debtCount + ' ta ochiq qarz';
 }
 
-/** Statistika: oylik grafik va eng ko'p sotilgan mahsulotlar */
+/**
+ * Statistika tabini yuklaydi: so'nggi 12 oy grafigi va eng ko'p sotilgan mahsulotlar.
+ */
 async function loadStats() {
   const s = await api('stats');
   const max = Math.max(1, ...s.months.map(m => m.total));
@@ -626,13 +828,22 @@ async function loadStats() {
     </div>`).join('') : '<p class="empty">Ma\'lumot yo\'q</p>';
 }
 
-/* ===== ISHGA TUSHIRISH ===== */
+
+/* =========================================================================
+   13. ISHGA TUSHIRISH
+   ========================================================================= */
+
+/**
+ * Ilova ochilganda bajariladigan asosiy qadamlar:
+ * mavzu, harflar, serverda jadvallarni tekshirish va ma'lumotlarni yuklash.
+ */
 (async function init() {
   initTheme();
   tg?.ready();
   tg?.expand();
   buildLetters();
 
+  // Telegram ichida ochilmagan bo'lsa, imzo bo'lmaydi
   if (!initData) {
     showError("Bu ilova faqat Telegram bot ichidan ochiladi. Botga /start yuboring.");
     return;
@@ -646,7 +857,7 @@ async function loadStats() {
   }
 })();
 
-// Bosh sahifa har 30 soniyada yangilanadi
+// Bosh sahifa har 30 soniyada o'zi yangilanadi (ilova ochiq va ko'rinib turganda)
 setInterval(() => {
   if (document.visibilityState === 'visible' && initData &&
       document.querySelector('#tab-home.active')) {
