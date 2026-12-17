@@ -41,28 +41,67 @@
     </div>
 
     <button class="btn" data-tab="tab-sales">🛒 Savdo qo'shish</button>
-    <button class="btn btn-soft" data-tab="tab-debts">📒 Qarz qo'shish</button>
+    <button class="btn btn-soft open-debt">📒 Qarz qo'shish</button>
 
     <h2>Mening ma'lumotlarim</h2>
     <div class="card" id="profileCard"></div>
+
+    <h2>Kasbim</h2>
+    <div class="card">
+      <label>Kasb turi
+        <select id="kasbSelect"></select>
+      </label>
+    </div>
+
+    <h2>Mahsulotlarim</h2>
+    <div class="card">
+      <div class="inline">
+        <input id="newProductInput" placeholder="Yangi mahsulot nomi">
+        <button class="small-btn" id="addProductBtn" type="button">Qo'shish</button>
+      </div>
+    </div>
+    <div id="productsList" class="list"></div>
   </section>
 
   <!-- SAVDO -->
   <section id="tab-sales" class="tab">
     <h2>Savdo qo'shish</h2>
     <form id="saleForm" class="form">
-      <label>Mahsulot nomi
-        <input name="mahsulot" required placeholder="Masalan: Non">
+      <label>Mahsulot
+        <div class="sel-row">
+          <select id="productSelect" name="mahsulot_tanlash">
+            <option value="">— Mahsulotni tanlang —</option>
+          </select>
+          <button type="button" class="icon-btn" id="newProdBtn" title="Yangi mahsulot">✏️</button>
+        </div>
       </label>
-      <label>Miqdor
-        <input name="miqdor" type="number" inputmode="decimal" step="any" min="0" value="1" required>
+
+      <div id="newProdRow" class="new-prod-row hidden">
+        <input id="salesProdInput" placeholder="Yangi mahsulot nomi">
+        <button type="button" class="small-btn" id="salesProdSave">Saqlash</button>
+      </div>
+
+      <div id="unitWrap" class="hidden">
+        <label>Birlik
+          <select id="unitSelect" name="birlik">
+            <option value="dona">Miqdor (dona)</option>
+            <option value="kg">Kilogram (kg)</option>
+          </select>
+        </label>
+      </div>
+
+      <label id="qtyLabel">Miqdor (dona)
+        <input name="miqdor" type="number" inputmode="decimal" step="any" min="0" value="1">
       </label>
+
       <label>Narxi (so'm)
-        <input name="narx" type="number" inputmode="numeric" step="any" min="0" required placeholder="0">
+        <input name="narx" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
       </label>
+
       <label>Izoh (ixtiyoriy)
         <input name="izoh" placeholder="Qo'shimcha ma'lumot">
       </label>
+
       <button class="btn" type="submit">💾 Saqlash</button>
     </form>
 
@@ -70,27 +109,33 @@
     <div id="salesList" class="list"></div>
   </section>
 
-  <!-- QARZ DAFTARI -->
+  <!-- QARZLAR -->
   <section id="tab-debts" class="tab">
-    <h2>Qarz qo'shish</h2>
-    <form id="debtForm" class="form">
-      <label>Mijoz ismi
-        <input name="mijoz" required placeholder="Ism familiya">
-      </label>
-      <label>Telefon
-        <input name="telefon" type="tel" inputmode="tel" placeholder="+998 90 123 45 67">
-      </label>
-      <label>Qarz summasi (so'm)
-        <input name="summa" type="number" inputmode="numeric" step="any" min="0" required placeholder="0">
-      </label>
-      <label>Izoh (ixtiyoriy)
-        <input name="izoh" placeholder="Nima uchun qarz">
-      </label>
-      <button class="btn" type="submit">💾 Qarzni saqlash</button>
-    </form>
+    <div class="debt-head">
+      <h2>Qarzlar</h2>
+      <button class="small-btn open-debt" type="button">+ Qarz qo'shish</button>
+    </div>
 
-    <h2>Qarzlar ro'yxati</h2>
-    <div id="debtsList" class="list"></div>
+    <input id="debtSearch" type="search" placeholder="Ism yoki telefon bo'yicha qidirish" autocomplete="off">
+
+    <div class="debt-wrap">
+      <div class="table-box">
+        <table class="debt-table">
+          <thead>
+            <tr>
+              <th>Ism familiya</th>
+              <th>Telefon</th>
+              <th>Sana</th>
+              <th>Qarz summasi</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="debtRows"></tbody>
+        </table>
+        <p id="debtEmpty" class="empty hidden"></p>
+      </div>
+      <div id="letters" class="letters"></div>
+    </div>
   </section>
 
   <!-- STATISTIKA -->
@@ -117,18 +162,53 @@
   <button data-tab="tab-stats"><i>📊</i><span>Statistika</span></button>
 </nav>
 
+<!-- QARZ QO'SHISH OYNASI (yopiq holatda boshlanadi) -->
+<div id="debtModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box scroll">
+    <h2>Qarz qo'shish</h2>
+    <form id="debtForm" class="form-plain">
+
+      <div id="newClientFields" class="form-plain">
+        <label>Ism familiya
+          <input id="mijozInput" autocomplete="off" placeholder="Ism familiyani yozing">
+        </label>
+        <div id="suggest" class="suggest hidden"></div>
+        <label>Telefon
+          <input name="telefon" type="tel" inputmode="tel" placeholder="+998 90 123 45 67">
+        </label>
+        <label>Izoh (ixtiyoriy)
+          <input name="izoh" placeholder="Nima uchun qarz">
+        </label>
+      </div>
+
+      <div id="pickedBox" class="picked hidden">
+        <div>Mijoz: <b id="pickedName"></b></div>
+        <div class="sub" id="pickedPhone"></div>
+        <button type="button" class="small-btn" id="unpickBtn">Boshqa mijoz</button>
+      </div>
+
+      <label>Qarz summasi (so'm)
+        <input name="summa" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
+      </label>
+
+      <button class="btn" type="submit">💾 Saqlash</button>
+      <button class="btn ghost" type="button" id="debtCancel">Bekor qilish</button>
+    </form>
+  </div>
+</div>
+
 <!-- TO'LOV OYNASI -->
-<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+<div id="payModal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-box">
-    <h2 id="modalTitle">To'lov</h2>
-    <p id="modalText" class="modal-text"></p>
+    <h2>To'lov qabul qilish</h2>
+    <p id="payText" class="modal-text"></p>
     <label>To'lov summasi (so'm)
-      <input id="modalInput" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
+      <input id="payInput" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
     </label>
     <div class="modal-actions">
-      <button id="modalFull" class="btn btn-soft" type="button">To'liq to'landi</button>
-      <button id="modalOk" class="btn" type="button">✅ Saqlash</button>
-      <button id="modalCancel" class="btn ghost" type="button">Bekor qilish</button>
+      <button id="payFull" class="btn btn-soft" type="button">To'liq to'landi</button>
+      <button id="payOk" class="btn" type="button">✅ Saqlash</button>
+      <button id="payCancel" class="btn ghost" type="button">Bekor qilish</button>
     </div>
   </div>
 </div>
