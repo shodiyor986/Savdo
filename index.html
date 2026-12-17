@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Savdo va Qarz daftari</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <div class="hello">Salom, <span id="userName">...</span></div>
+    <div class="sub" id="userMeta"></div>
+  </div>
+  <div class="avatar" id="avatar">👤</div>
+</header>
+
+<main>
+  <div id="errorBox" class="error hidden"></div>
+
+  <!-- BOSH -->
+  <section id="tab-home" class="tab active">
+    <div class="cards">
+      <div class="card big">
+        <span>Bugungi savdo</span>
+        <b id="todayTotal">0</b>
+        <small id="todayCount">0 ta savdo</small>
+      </div>
+      <div class="card">
+        <span>Oylik savdo</span>
+        <b id="monthTotal">0</b>
+      </div>
+      <div class="card">
+        <span>Ochiq qarzlar</span>
+        <b id="debtTotal">0</b>
+        <small id="debtCount"></small>
+      </div>
+    </div>
+
+    <button class="btn" data-tab="tab-sales">+ Yangi savdo</button>
+    <button class="btn ghost" data-tab="tab-debts">+ Qarz qo'shish</button>
+
+    <div class="stats-card" id="profileCard"></div>
+  </section>
+
+  <!-- SAVDO -->
+  <section id="tab-sales" class="tab">
+    <form id="saleForm" class="form">
+      <input name="mahsulot" placeholder="Mahsulot nomi" required>
+      <div class="row">
+        <input name="miqdor" type="number" step="any" min="0" placeholder="Miqdor" value="1" required>
+        <input name="narx" type="number" step="any" min="0" placeholder="Narx (so'm)" required>
+      </div>
+      <input name="izoh" placeholder="Izoh (ixtiyoriy)">
+      <button class="btn" type="submit">Saqlash</button>
+    </form>
+    <h3>So'nggi savdolar</h3>
+    <div id="salesList" class="list"></div>
+  </section>
+
+  <!-- QARZ DAFTARI -->
+  <section id="tab-debts" class="tab">
+    <form id="debtForm" class="form">
+      <input name="mijoz" placeholder="Mijoz ismi" required>
+      <div class="row">
+        <input name="telefon" type="tel" placeholder="Telefon">
+        <input name="summa" type="number" step="any" min="0" placeholder="Qarz summasi" required>
+      </div>
+      <input name="izoh" placeholder="Izoh (ixtiyoriy)">
+      <button class="btn" type="submit">Qarzni saqlash</button>
+    </form>
+    <h3>Qarzlar ro'yxati</h3>
+    <div id="debtsList" class="list"></div>
+  </section>
+
+  <!-- STATISTIKA -->
+  <section id="tab-stats" class="tab">
+    <div class="stats-card">
+      <span>Jami savdo</span>
+      <b id="statsTotal" class="big-num">0</b>
+    </div>
+    <h3>So'nggi 12 oy</h3>
+    <div id="statsBars"></div>
+    <h3>Top mahsulotlar</h3>
+    <div id="topProducts" class="list"></div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button data-tab="tab-home" class="active"><i>🏠</i>Bosh</button>
+  <button data-tab="tab-sales"><i>🛒</i>Savdo</button>
+  <button data-tab="tab-debts"><i>📒</i>Qarzlar</button>
+  <button data-tab="tab-stats"><i>📊</i>Statistika</button>
+</nav>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
