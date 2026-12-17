@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -10,11 +10,11 @@
 <body>
 
 <header class="topbar">
-  <div>
-    <div class="hello">Salom, <span id="userName">...</span></div>
-    <div class="sub" id="userMeta"></div>
+  <div class="avatar" id="avatar">?</div>
+  <div class="who">
+    <div class="hello">Assalomu alaykum</div>
+    <div class="name" id="userName">...</div>
   </div>
-  <div class="avatar" id="avatar">👤</div>
 </header>
 
 <main>
@@ -22,78 +22,116 @@
 
   <!-- BOSH -->
   <section id="tab-home" class="tab active">
-    <div class="cards">
-      <div class="card big">
-        <span>Bugungi savdo</span>
-        <b id="todayTotal">0</b>
-        <small id="todayCount">0 ta savdo</small>
-      </div>
-      <div class="card">
-        <span>Oylik savdo</span>
-        <b id="monthTotal">0</b>
-      </div>
-      <div class="card">
-        <span>Ochiq qarzlar</span>
-        <b id="debtTotal">0</b>
-        <small id="debtCount"></small>
-      </div>
+    <div class="card hero">
+      <span>Bugungi savdo</span>
+      <b id="todayTotal">0 so'm</b>
+      <small id="todayCount">0 ta savdo</small>
     </div>
 
-    <button class="btn" data-tab="tab-sales">+ Yangi savdo</button>
-    <button class="btn ghost" data-tab="tab-debts">+ Qarz qo'shish</button>
+    <div class="card">
+      <span>Bu oy savdo</span>
+      <b id="monthTotal">0 so'm</b>
+      <small id="monthCount">0 ta savdo</small>
+    </div>
 
-    <div class="stats-card" id="profileCard"></div>
+    <div class="card">
+      <span>Ochiq qarzlar</span>
+      <b id="debtTotal">0 so'm</b>
+      <small id="debtCount">0 ta</small>
+    </div>
+
+    <button class="btn" data-tab="tab-sales">🛒 Savdo qo'shish</button>
+    <button class="btn btn-soft" data-tab="tab-debts">📒 Qarz qo'shish</button>
+
+    <h2>Mening ma'lumotlarim</h2>
+    <div class="card" id="profileCard"></div>
   </section>
 
   <!-- SAVDO -->
   <section id="tab-sales" class="tab">
+    <h2>Savdo qo'shish</h2>
     <form id="saleForm" class="form">
-      <input name="mahsulot" placeholder="Mahsulot nomi" required>
-      <div class="row">
-        <input name="miqdor" type="number" step="any" min="0" placeholder="Miqdor" value="1" required>
-        <input name="narx" type="number" step="any" min="0" placeholder="Narx (so'm)" required>
-      </div>
-      <input name="izoh" placeholder="Izoh (ixtiyoriy)">
-      <button class="btn" type="submit">Saqlash</button>
+      <label>Mahsulot nomi
+        <input name="mahsulot" required placeholder="Masalan: Non">
+      </label>
+      <label>Miqdor
+        <input name="miqdor" type="number" inputmode="decimal" step="any" min="0" value="1" required>
+      </label>
+      <label>Narxi (so'm)
+        <input name="narx" type="number" inputmode="numeric" step="any" min="0" required placeholder="0">
+      </label>
+      <label>Izoh (ixtiyoriy)
+        <input name="izoh" placeholder="Qo'shimcha ma'lumot">
+      </label>
+      <button class="btn" type="submit">💾 Saqlash</button>
     </form>
-    <h3>So'nggi savdolar</h3>
+
+    <h2>So'nggi savdolar</h2>
     <div id="salesList" class="list"></div>
   </section>
 
   <!-- QARZ DAFTARI -->
   <section id="tab-debts" class="tab">
+    <h2>Qarz qo'shish</h2>
     <form id="debtForm" class="form">
-      <input name="mijoz" placeholder="Mijoz ismi" required>
-      <div class="row">
-        <input name="telefon" type="tel" placeholder="Telefon">
-        <input name="summa" type="number" step="any" min="0" placeholder="Qarz summasi" required>
-      </div>
-      <input name="izoh" placeholder="Izoh (ixtiyoriy)">
-      <button class="btn" type="submit">Qarzni saqlash</button>
+      <label>Mijoz ismi
+        <input name="mijoz" required placeholder="Ism familiya">
+      </label>
+      <label>Telefon
+        <input name="telefon" type="tel" inputmode="tel" placeholder="+998 90 123 45 67">
+      </label>
+      <label>Qarz summasi (so'm)
+        <input name="summa" type="number" inputmode="numeric" step="any" min="0" required placeholder="0">
+      </label>
+      <label>Izoh (ixtiyoriy)
+        <input name="izoh" placeholder="Nima uchun qarz">
+      </label>
+      <button class="btn" type="submit">💾 Qarzni saqlash</button>
     </form>
-    <h3>Qarzlar ro'yxati</h3>
+
+    <h2>Qarzlar ro'yxati</h2>
     <div id="debtsList" class="list"></div>
   </section>
 
   <!-- STATISTIKA -->
   <section id="tab-stats" class="tab">
-    <div class="stats-card">
+    <h2>Statistika</h2>
+    <div class="card hero">
       <span>Jami savdo</span>
-      <b id="statsTotal" class="big-num">0</b>
+      <b id="statsTotal">0 so'm</b>
+      <small id="statsCount">0 ta savdo</small>
     </div>
-    <h3>So'nggi 12 oy</h3>
-    <div id="statsBars"></div>
-    <h3>Top mahsulotlar</h3>
+
+    <h2>So'nggi 12 oy</h2>
+    <div class="card" id="statsBars"></div>
+
+    <h2>Eng ko'p sotilgan mahsulotlar</h2>
     <div id="topProducts" class="list"></div>
   </section>
 </main>
 
-<nav class="bottom-nav">
-  <button data-tab="tab-home" class="active"><i>🏠</i>Bosh</button>
-  <button data-tab="tab-sales"><i>🛒</i>Savdo</button>
-  <button data-tab="tab-debts"><i>📒</i>Qarzlar</button>
-  <button data-tab="tab-stats"><i>📊</i>Statistika</button>
+<nav class="nav">
+  <button data-tab="tab-home" class="active"><i>🏠</i><span>Bosh</span></button>
+  <button data-tab="tab-sales"><i>🛒</i><span>Savdo</span></button>
+  <button data-tab="tab-debts"><i>📒</i><span>Qarzlar</span></button>
+  <button data-tab="tab-stats"><i>📊</i><span>Statistika</span></button>
 </nav>
+
+<!-- TO'LOV OYNASI -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <h2 id="modalTitle">To'lov</h2>
+    <p id="modalText" class="modal-text"></p>
+    <label>To'lov summasi (so'm)
+      <input id="modalInput" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
+    </label>
+    <div class="modal-actions">
+      <button id="modalFull" class="btn btn-soft" type="button">To'liq to'landi</button>
+      <button id="modalOk" class="btn" type="button">✅ Saqlash</button>
+      <button id="modalCancel" class="btn ghost" type="button">Bekor qilish</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 
