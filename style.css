@@ -1,4 +1,330 @@
-/* ===== QO'SHIMCHA: tanlash, qarzlar jadvali, harflar, takliflar ===== */
+/*****************************************************************************
+ * SAVDO VA QARZ DAFTARI — style.css (to'liq versiya)
+ *
+ * Tuzilishi:
+ *  1. Ranglar (kunduzgi va tungi rejim)
+ *  2. Asosiy elementlar va umumiy ko'rinish
+ *  3. Yuqori qism (profil) va navigatsiya
+ *  4. Kartalar va tugmalar
+ *  5. Formalar va tanlash ro'yxatlari
+ *  6. Ro'yxatlar (savdo, mahsulot)
+ *  7. Qarzlar jadvali, harflar va qidiruv
+ *  8. Takliflar va tanlangan mijoz
+ *  9. Statistika
+ * 10. Oynalar (modal), xabarlar va yordamchi sinflar
+ * 11. Kichik ekranlar uchun moslashish
+ *****************************************************************************/
+
+
+/* =========================================================================
+   1. RANGLAR
+   Kunduzgi rejim standart. Telegram tungi rejimida app.js
+   <html data-theme="dark"> qo'yadi va quyidagi ranglar almashadi.
+   ========================================================================= */
+:root {
+  --bg: #f4f5f7;          /* sahifa foni */
+  --card: #ffffff;        /* karta va oyna foni */
+  --text: #111418;        /* asosiy matn */
+  --hint: #4f5866;        /* yordamchi matn */
+  --primary: #1d5fd1;     /* asosiy rang (tugmalar, faol holat) */
+  --primary-text: #ffffff;/* asosiy rangdagi matn */
+  --soft: #e6eefc;        /* yumshoq ajratish foni */
+  --border: #cfd5df;      /* chegaralar */
+  --green: #137a3a;       /* foyda, to'langan */
+  --red: #b42318;         /* qarz, xato */
+  --danger-bg: #fde8e7;   /* o'chirish tugmasi foni */
+  --shadow: 0 1px 3px rgba(0, 0, 0, .08);
+  color-scheme: light;
+}
+
+/* Tungi rejim */
+html[data-theme="dark"] {
+  --bg: #15171c;
+  --card: #22262e;
+  --text: #f3f4f6;
+  --hint: #b4bcc9;
+  --primary: #5b9bff;
+  --primary-text: #0b1220;
+  --soft: #2a3652;
+  --border: #3d4452;
+  --green: #4ade80;
+  --red: #ff8a80;
+  --danger-bg: #4a2224;
+  --shadow: none;
+  color-scheme: dark;
+}
+
+
+/* =========================================================================
+   2. ASOSIY ELEMENTLAR
+   ========================================================================= */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 18px;               /* keksa odamlar uchun katta matn */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); /* pastki menyu uchun joy */
+  -webkit-tap-highlight-color: transparent;
+}
+
+h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 24px 0 12px;
+}
+
+main {
+  padding: 0 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* Tab: faqat .active bo'lgani ko'rinadi */
+.tab { display: none; }
+.tab.active { display: block; }
+
+
+/* =========================================================================
+   3. YUQORI QISM (PROFIL) VA PASTKI MENYU
+   ========================================================================= */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 8px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--primary);
+  color: var(--primary-text);
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.who { min-width: 0; }
+
+.hello {
+  font-size: 17px;
+  color: var(--hint);
+}
+
+.name {
+  font-size: 24px;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+/* Pastki navigatsiya */
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  background: var(--card);
+  border-top: 2px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 5;
+}
+
+.nav button {
+  flex: 1;
+  min-height: 70px;
+  border: 0;
+  background: none;
+  color: var(--hint);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.nav button i {
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.nav button.active { color: var(--primary); }
+
+.nav button:active { opacity: .7; }
+
+
+/* =========================================================================
+   4. KARTALAR VA TUGMALAR
+   ========================================================================= */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Faqat to'g'ridan-to'g'ri bolalarga ta'sir qilsin (statistika ichidagi yozuvlarga emas) */
+.card > span {
+  font-size: 18px;
+  color: var(--hint);
+}
+
+.card > b {
+  font-size: 30px;
+  word-break: break-word;
+}
+
+.card > small {
+  font-size: 16px;
+  color: var(--hint);
+}
+
+/* Asosiy karta (bugungi savdo) */
+.card.hero {
+  background: var(--primary);
+  color: var(--primary-text);
+  border: none;
+}
+.card.hero > span,
+.card.hero > small {
+  color: var(--primary-text);
+  opacity: .9;
+}
+
+/* Asosiy tugma */
+.btn {
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: opacity .15s ease;
+}
+.btn:active { opacity: .8; }
+.btn:disabled { opacity: .55; cursor: default; }
+
+.btn-soft {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.btn.ghost {
+  background: transparent;
+  color: var(--text);
+  border: 2px solid var(--border);
+}
+
+/* Kichik tugma (O'chirish, To'lov, Qo'shish) */
+.small-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.small-btn:active { opacity: .8; }
+.small-btn:disabled { opacity: .55; }
+
+.small-btn.danger {
+  background: var(--danger-bg);
+  color: var(--red);
+}
+
+/* Ikonka tugmasi (✏️) */
+.icon-btn {
+  min-width: 56px;
+  min-height: 56px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 24px;
+  cursor: pointer;
+}
+.icon-btn:active { background: var(--soft); }
+
+
+/* =========================================================================
+   5. FORMALAR VA TANLASH RO'YXATLARI
+   ========================================================================= */
+.form {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+/* Oynadagi forma: tugma oralig'i ichki gap bilan boshqariladi */
+.form-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form .btn,
+.form-plain .btn {
+  margin-bottom: 0;
+}
+
+/* Yorliq (label) ichidagi matn va maydon */
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+input,
 select {
   width: 100%;
   min-height: 56px;
@@ -11,37 +337,156 @@ select {
   color: var(--text);
 }
 
-.inline { display: flex; gap: 10px; align-items: stretch; }
-.inline input { flex: 1; }
-.inline .small-btn { min-height: 56px; }
+input::placeholder {
+  color: var(--hint);
+  opacity: .8;
+}
 
-.sel-row { display: flex; gap: 10px; align-items: stretch; }
-.sel-row select { flex: 1; min-width: 0; }
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
 
-.icon-btn {
-  min-width: 56px;
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  font-size: 24px;
+select {
+  appearance: auto;
   cursor: pointer;
 }
 
-.new-prod-row { display: flex; gap: 10px; align-items: stretch; }
+/* Input va tugma yonma-yon (profilda mahsulot qo'shish) */
+.inline {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.inline input { flex: 1; min-width: 0; }
+.inline .small-btn { min-height: 56px; }
+
+/* Tanlash ro'yxati va ✏️ tugmasi yonma-yon (savdo formasi) */
+.sel-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+.sel-row select { flex: 1; min-width: 0; }
+
+/* Yangi mahsulot nomi qatori (savdo formasi) */
+.new-prod-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: -4px;
+}
 .new-prod-row input { flex: 1; min-width: 0; }
 .new-prod-row .small-btn { min-height: 56px; }
 
-.sub { color: var(--hint); font-size: 16px; }
 
+/* =========================================================================
+   6. RO'YXATLAR (savdo, mahsulot, statistika)
+   ========================================================================= */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.item.done { opacity: .6; }
+
+.item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.item-main b {
+  font-size: 20px;
+  word-break: break-word;
+}
+.item-main small {
+  font-size: 16px;
+  color: var(--hint);
+  word-break: break-word;
+}
+
+.item-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.item-side b {
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+/* Profil ma'lumotlari (ism, ID, username, kasb, ro'yxatdan sana) */
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.info-row:last-child { border-bottom: 0; }
+.info-row span { color: var(--hint); }
+.info-row b {
+  text-align: right;
+  word-break: break-word;
+}
+
+/* Matn ranglari */
+.green { color: var(--green); }
+.red { color: var(--red); }
+.sub {
+  color: var(--hint);
+  font-size: 16px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--hint);
+  font-size: 18px;
+  padding: 24px 12px;
+}
+
+
+/* =========================================================================
+   7. QARZLAR JADVALI, HARFLAR VA QIDIRUV
+   ========================================================================= */
 .debt-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
 }
-.debt-head h2 { margin: 24px 0 12px; }
-#debtSearch { margin-bottom: 14px; }
+.debt-head h2 {
+  margin: 24px 0 12px;
+}
+.debt-head .small-btn {
+  min-height: 48px;
+  padding: 10px 16px;
+  font-size: 17px;
+}
 
+/* Qidiruv maydoni */
+#debtSearch {
+  margin-bottom: 14px;
+}
+
+/* Jadval va o'ng tomondagi harflar yonma-yon */
 .debt-wrap {
   display: flex;
   gap: 8px;
@@ -51,7 +496,7 @@ select {
 .table-box {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
+  overflow-x: auto;              /* jadval kengaysa, faqat shu qism suriladi */
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -62,6 +507,7 @@ select {
   border-collapse: collapse;
   font-size: 16px;
 }
+
 .debt-table th,
 .debt-table td {
   padding: 10px 8px;
@@ -69,17 +515,41 @@ select {
   text-align: left;
   vertical-align: middle;
 }
+
+.debt-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .debt-table th {
   font-size: 14px;
+  font-weight: 700;
   color: var(--hint);
   background: var(--bg);
   white-space: nowrap;
 }
-.debt-table td b { word-break: break-word; }
-.debt-table tr.done { opacity: .6; }
-.debt-table .act { white-space: nowrap; }
-.debt-table .act .small-btn { margin: 2px 0; }
 
+.debt-table td b {
+  word-break: break-word;
+}
+
+.debt-table td small {
+  font-size: 14px;
+}
+
+.debt-table tr.done {
+  opacity: .6;
+}
+
+.debt-table .act {
+  white-space: nowrap;
+}
+.debt-table .act .small-btn {
+  display: block;
+  margin: 3px 0;
+  width: 100%;
+}
+
+/* Harflar paneli (A–Z) */
 .letters {
   position: sticky;
   top: 8px;
@@ -90,22 +560,36 @@ select {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 4px 2px;
+  flex-shrink: 0;
 }
+
 .letters button {
   width: 30px;
-  height: 26px;
+  height: 28px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: var(--primary);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
-  border-radius: 8px;
   cursor: pointer;
 }
-.letters button.active { background: var(--primary); color: var(--primary-text); }
-.letters button.off { opacity: .3; }
 
+.letters button.active {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+
+/* Ma'lumoti yo'q harflar xira ko'rinadi */
+.letters button.off {
+  opacity: .3;
+}
+
+
+/* =========================================================================
+   8. MIJOZ TAKLIFLARI VA TANLANGAN MIJOZ (qarz oynasi)
+   ========================================================================= */
 .suggest {
   background: var(--card);
   border: 1px solid var(--border);
@@ -113,25 +597,33 @@ select {
   margin-top: -6px;
   overflow: hidden;
 }
+
 .suggest-item {
   width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  min-height: 52px;
   padding: 12px 14px;
   border: 0;
   border-bottom: 1px solid var(--border);
   background: none;
   color: var(--text);
   font-family: inherit;
-  font-size: 17px;
+  font-size: 18px;
   text-align: left;
   cursor: pointer;
 }
 .suggest-item:last-child { border-bottom: 0; }
-.suggest-item small { color: var(--hint); font-size: 14px; }
+.suggest-item:active { background: var(--soft); }
+.suggest-item small {
+  color: var(--hint);
+  font-size: 14px;
+  white-space: nowrap;
+}
 
+/* Tanlangan mijoz kartasi */
 .picked {
   background: var(--soft);
   border-radius: 12px;
@@ -141,8 +633,140 @@ select {
   gap: 6px;
   font-size: 18px;
 }
-.picked .small-btn { align-self: flex-start; margin-top: 4px; }
+.picked .small-btn {
+  align-self: flex-start;
+  margin-top: 4px;
+}
 
-.modal-box.scroll { max-height: 92vh; overflow-y: auto; }
-.form-plain { display: flex; flex-direction: column; gap: 14px; }
-.form-plain .btn { margin-bottom: 0; }
+
+/* =========================================================================
+   9. STATISTIKA
+   ========================================================================= */
+.bar-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 110px;
+  gap: 10px;
+  align-items: center;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.bar-row:last-child { margin-bottom: 0; }
+
+.bar-track {
+  background: var(--border);
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  background: var(--primary);
+  height: 100%;
+  border-radius: 9px;
+  min-width: 0;
+  transition: width .3s ease;
+}
+
+.bar-val {
+  font-size: 15px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+
+/* =========================================================================
+   10. OYNALAR (MODAL), XABARLAR VA YORDAMCHI SINFLAR
+   ========================================================================= */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .5);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 20;
+}
+
+.modal-box {
+  background: var(--card);
+  color: var(--text);
+  border-radius: 18px;
+  padding: 22px;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Uzun forma ekrandan chiqsa, oyna ichida suriladi */
+.modal-box.scroll {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.modal-box h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.modal-text {
+  font-size: 18px;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal-actions .btn {
+  margin-bottom: 0;
+}
+
+/* Xabar (toast) */
+.toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92%;
+  background: var(--text);
+  color: var(--bg);
+  padding: 14px 20px;
+  border-radius: 14px;
+  font-size: 18px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .2);
+  z-index: 30;
+}
+
+/* Xato xabari (ekran yuqorisida) */
+.error {
+  background: var(--danger-bg);
+  color: var(--red);
+  padding: 16px;
+  border-radius: 14px;
+  margin: 14px 0;
+  font-size: 18px;
+}
+
+/* Yashirish. !important bilan JS dan kelgan har qanday holatni to'xtatadi */
+.hidden {
+  display: none !important;
+}
+
+
+/* =========================================================================
+   11. KICHIK EKRANLAR
+   ========================================================================= */
+@media (max-width: 360px) {
+  html { font-size: 17px; }
+  .name { font-size: 22px; }
+  .card > b { font-size: 26px; }
+  .bar-row { grid-template-columns: 78px 1fr 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
