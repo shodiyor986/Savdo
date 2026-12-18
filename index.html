@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="uz" data-theme="light">
+<html lang="uz-Latn" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Savdo va Qarz daftari</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -53,12 +53,25 @@
       </label>
     </div>
 
-    <h2>Mahsulotlarim</h2>
+    <h2>Ilova tili</h2>
     <div class="card">
-      <div class="inline">
-        <input id="newProductInput" placeholder="Yangi mahsulot nomi">
-        <button class="small-btn" id="addProductBtn" type="button">Qo'shish</button>
-      </div>
+      <label>Til / Язык
+        <select id="langSelect">
+          <option value="lotin">O'zbek (lotin)</option>
+          <option value="kril">Ўзбек (кирилл)</option>
+        </select>
+      </label>
+    </div>
+
+    <h2>Mahsulotlarim</h2>
+    <div class="card form-plain">
+      <label>Mahsulot nomi
+        <input id="newProductInput" placeholder="Masalan: Mol go'shti">
+      </label>
+      <label>Narxi (so'm)
+        <input id="newProductPrice" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
+      </label>
+      <button class="btn" id="addProductBtn" type="button">➕ Mahsulot qo'shish</button>
     </div>
     <div id="productsList" class="list"></div>
   </section>
@@ -76,21 +89,22 @@
         </div>
       </label>
 
-      <div id="newProdRow" class="new-prod-row hidden">
+      <div id="newProdRow" class="form-plain hidden">
         <input id="salesProdInput" placeholder="Yangi mahsulot nomi">
+        <input id="salesProdPrice" type="number" inputmode="numeric" step="any" min="0" placeholder="Narxi (ixtiyoriy)">
         <button type="button" class="small-btn" id="salesProdSave">Saqlash</button>
       </div>
 
       <div id="unitWrap" class="hidden">
         <label>Birlik
           <select id="unitSelect" name="birlik">
-            <option value="dona">Miqdor (dona)</option>
+            <option value="dona">Dona</option>
             <option value="kg">Kilogram (kg)</option>
           </select>
         </label>
       </div>
 
-      <label id="qtyLabel">Miqdor (dona)
+      <label id="qtyLabel">Miqdor <span id="qtyUnit" data-dyn>(dona)</span>
         <input name="miqdor" type="number" inputmode="decimal" step="any" min="0" value="1">
       </label>
 
@@ -147,8 +161,11 @@
       <small id="statsCount">0 ta savdo</small>
     </div>
 
-    <h2>So'nggi 12 oy</h2>
-    <div class="card" id="statsBars"></div>
+    <div class="panel-head">
+      <h2 id="panelTitle">So'nggi 12 oy</h2>
+      <button id="panelToggle" class="small-btn" type="button">📅 Kunlik</button>
+    </div>
+    <div class="card" id="statsPanel"></div>
 
     <h2>Eng ko'p sotilgan mahsulotlar</h2>
     <div id="topProducts" class="list"></div>
@@ -162,7 +179,7 @@
   <button data-tab="tab-stats"><i>📊</i><span>Statistika</span></button>
 </nav>
 
-<!-- QARZ QO'SHISH OYNASI (yopiq holatda boshlanadi) -->
+<!-- QARZ QO'SHISH OYNASI -->
 <div id="debtModal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-box scroll">
     <h2>Qarz qo'shish</h2>
@@ -213,8 +230,23 @@
   </div>
 </div>
 
+<!-- NARXNI O'ZGARTIRISH OYNASI -->
+<div id="priceModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <h2>Narxni o'zgartirish</h2>
+    <p id="priceText" class="modal-text"></p>
+    <label>Yangi narx (so'm)
+      <input id="priceInput" type="number" inputmode="numeric" step="any" min="0" placeholder="0">
+    </label>
+    <div class="modal-actions">
+      <button id="priceOk" class="btn" type="button">✅ Saqlash</button>
+      <button id="priceCancel" class="btn ghost" type="button">Bekor qilish</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
