@@ -1,5 +1,5 @@
 /*****************************************************************************
- * SAVDO VA QARZ DAFTARI — app.js  [v5]
+ * SAVDO VA QARZ DAFTARI — app.js  [v6]
  *
  * Tuzilishi:
  *  1. Sozlamalar va holat
@@ -8,7 +8,7 @@
  *  4. Mavzu (kunduzgi / tungi)
  *  5. Xabarlar va tasdiqlash oynalari
  *  6. Server bilan aloqa
- *  7. Navigatsiya
+ *  7. Statik matnlar va navigatsiya
  *  8. Profil, kasb, til
  *  9. Mahsulotlar va narxlar
  * 10. Savdo
@@ -27,34 +27,43 @@
 // Apps Script Web App manzili (Deploy dan olingan /exec)
 const API_URL = 'https://script.google.com/macros/s/AKfycbzRZ88JOnPArzVxwltaavIbUy7_NLcfYERMswWBk_BEU60yd2V-m-3zXgu53_Rrcq40/exec';
 
-// Telegram Web App obyekti
+// Telegram Web App obyekti (brauzerda ochilsa undefined)
 const tg = window.Telegram?.WebApp;
 
-// Telegram imzosi uchun ma'lumot
+// Telegram imzosi uchun ma'lumot. Har so'rovda serverga yuboriladi.
 const initData = tg?.initData || '';
 
 // A–Z harflari (qarzlar filtri uchun)
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
+// Dinamik ma'lumot chiqadigan elementlar. Ularning matni tarjima paytida o'zgartirilmaydi.
+const DYNAMIC_SELECTOR = [
+  '[data-dyn]', '#panelTitle', '#panelToggle', '#statsPanel', '#profileCard',
+  '#salesList', '#productsList', '#debtRows', '#debtEmpty', '#topProducts',
+  '#todayTotal', '#todayCount', '#monthTotal', '#monthCount', '#debtTotal', '#debtCount',
+  '#statsTotal', '#statsCount', '#userName', '#toast', '#errorBox',
+  '#pickedName', '#pickedPhone', '#payText', '#priceText'
+].join(', ');
+
 // Ilovaning joriy holati
 const state = {
-  profile: null,        // foydalanuvchi profili
-  lang: 'lotin',        // ilova tili: 'lotin' yoki 'kril'
-  products: [],         // mahsulotlar (nomi va narxi bilan)
-  debts: [],            // qarzlar
-  letter: '',           // qarz filtri harfi
-  query: '',            // qidiruv matni
-  pick: null,           // qarz oynasida tanlangan mijoz
-  suggest: [],          // mijoz takliflari
-  payTarget: null,      // to'lov qilinayotgan qarz
-  priceTarget: null,    // narxi o'zgartirilayotgan mahsulot
-  stats: null,          // oylik statistika ma'lumoti
-  statMode: 'month',    // 'month' (12 oy) yoki 'day' (kunlik)
-  statMonth: '',        // kunlik rejimda tanlangan oy (yyyy-MM)
-  daily: null,          // kunlik statistika ma'lumoti
+  profile: null,       // foydalanuvchi profili
+  lang: 'lotin',       // ilova tili: 'lotin' yoki 'kril'
+  products: [],        // mahsulotlar (nomi, narxi bilan)
+  debts: [],           // qarzlar ro'yxati
+  letter: '',          // qarz filtri harfi ("" bo'lsa hammasi)
+  query: '',           // qidiruv matni
+  pick: null,          // qarz oynasida tanlangan mavjud mijoz
+  suggest: [],         // mijoz takliflari ro'yxati
+  payTarget: null,     // to'lov qilinayotgan qarz
+  priceTarget: null,   // narxi o'zgartirilayotgan mahsulot
+  stats: null,         // oylik statistika javobi
+  statMode: 'month',   // 'month' (12 oy) yoki 'day' (kunlik)
+  statMonth: '',       // kunlik rejimda tanlangan oy (yyyy-MM)
+  daily: null,         // kunlik statistika javobi
   currentTab: 'tab-home',
-  staticNodes: [],      // sahifadagi statik matn tugunlari (tarjima uchun)
-  staticAttrs: []       // statik placeholder atributlari
+  staticNodes: [],     // sahifadagi statik matn tugunlari
+  staticAttrs: []      // statik placeholder atributlari
 };
 
 
@@ -62,7 +71,7 @@ const state = {
    2. TRANSLITERATSIYA (O'zbek lotin → kirill)
    ========================================================================= */
 
-// Birinchi bosqich: o' g' yo' birikmalari (apostrof bilan)
+// Apostrofli birikmalar (o', g', yo') birinchi navbatda almashtiriladi
 const CYR_APOS = [
   [/yo['‘ʻ’`]/gi, m => (m[0] === 'Y' ? 'Йў' : 'йў')],
   [/o['‘ʻ’`]/gi, m => (m[0] === 'O' ? 'Ў' : 'ў')],
@@ -70,7 +79,7 @@ const CYR_APOS = [
 ];
 
 // Ikki harfli birikmalar
-const CYR_MULTI = { sh: 'ш', ch: 'ч', ng: 'нг', yu: 'ю', ya: 'я', ye: 'е', ts: 'ц', yo: 'ё' };
+const CYR_MULTI = { sh: 'ш', ch: 'ч', ng: 'нг', yu: 'ю', ya: 'я', ye: 'е', yo: 'ё', ts: 'ц' };
 
 // Bitta harflar
 const CYR_ONE = {
@@ -80,8 +89,8 @@ const CYR_ONE = {
 };
 
 /**
- * Lotin yozuvdagi matnni kirill yozuviga aylantiradi.
- * Kirill matn o'zgarmaydi, shuning uchun funksiyani qayta chaqirish xavfsiz.
+ * Lotin matnni kirill yozuviga aylantiradi.
+ * Kirill harflar va raqamlar o'zgarmaydi, shuning uchun qayta chaqirish xavfsiz.
  * @param {string} text - lotin matn
  * @return {string} kirill matn
  */
@@ -89,23 +98,21 @@ function toCyr(text) {
   if (!text) return text;
   let s = String(text);
 
-  // Apostrofli harflar birinchi navbatda
   CYR_APOS.forEach(([re, fn]) => { s = s.replace(re, fn); });
 
-  // Qolgan lotin harflar va ikki harfli birikmalar
-  return s.replace(/sh|ch|ng|yu|ya|ye|ts|yo|[a-z]|['‘ʻ’`]/gi, m => {
+  return s.replace(/sh|ch|ng|yu|ya|ye|yo|ts|[a-z]|['‘ʻ’`]/gi, m => {
     const low = m.toLowerCase();
-    let out = CYR_MULTI[low] || CYR_ONE[low] || 'ъ'; // qolgan apostrof — "ъ"
+    const out = CYR_MULTI[low] || CYR_ONE[low] || 'ъ'; // qolgan apostrof
 
-    if (m.length > 1 && m === m.toUpperCase()) out = out.toUpperCase();
-    else if (m[0] !== m[0].toLowerCase()) out = out.charAt(0).toUpperCase() + out.slice(1);
+    if (m.length > 1 && m === m.toUpperCase()) return out.toUpperCase();
+    if (m[0] !== m[0].toLowerCase()) return out.charAt(0).toUpperCase() + out.slice(1);
     return out;
   });
 }
 
 /**
- * Joriy tilga qarab matnni qaytaradi (lotin yoki kirill).
- * @param {string} s - lotin yozuvidagi matn
+ * Joriy tilga qarab matnni qaytaradi.
+ * @param {string} s - lotin matn
  * @return {string} tanlangan tildagi matn
  */
 const L = s => (state.lang === 'kril' ? toCyr(s) : s);
@@ -116,7 +123,7 @@ const L = s => (state.lang === 'kril' ? toCyr(s) : s);
    ========================================================================= */
 
 /**
- * Element tanlash (document.querySelector) uchun qisqa yo'l.
+ * Element tanlash uchun qisqa yo'l.
  * @param {string} selector - CSS selektor
  * @return {Element|null} element
  */
@@ -152,12 +159,28 @@ const som = n => fmt(n) + ' ' + L("so'm");
 const firstLetter = name => String(name || '').trim().charAt(0).toUpperCase();
 
 /**
- * Ustun balandligi foizini hisoblaydi (statistika grafigi uchun).
+ * Grafik ustunining foizini hisoblaydi.
  * @param {number} v - qiymat
  * @param {number} max - eng katta qiymat
- * @return {string} foiz (masalan "45.5")
+ * @return {string} foiz, masalan "45.5"
  */
 const pct = (v, max) => (max ? (v / max * 100).toFixed(1) : '0');
+
+/**
+ * Tugmani vaqtincha o'chirib, funksiyani bajaradi. Xato bo'lsa xabar ko'rsatadi.
+ * @param {HTMLElement|null} btn - tugma (bo'lmasa null)
+ * @param {Function} fn - bajariladigan async funksiya
+ */
+async function busy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try {
+    await fn();
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 
 /* =========================================================================
@@ -176,7 +199,7 @@ function applyScheme(scheme) {
       tg.setBackgroundColor('bg_color');
     }
   } catch (e) {
-    // Eski Telegram versiyalarida bu funksiyalar yo'q
+    // Eski Telegram versiyalarida bu funksiyalar bo'lmaydi
   }
 }
 
@@ -233,6 +256,7 @@ const ask = msg => new Promise(resolve => {
 
 /**
  * Apps Script ga so'rov yuboradi va javobni tekshiradi.
+ * Content-Type berilmaydi, shuning uchun brauzer oldindan tekshiruv (CORS preflight) yubormaydi.
  * @param {string} action - amal nomi
  * @param {Object} payload - parametrlar
  * @return {*} javobdagi data qismi
@@ -242,12 +266,13 @@ async function api(action, payload = {}) {
     throw new Error("app.js da API_URL sozlanmagan. Apps Script /exec manzilini qo'ying");
   }
 
-  let res;
+  let text;
   try {
-    res = await fetch(API_URL, {
+    const res = await fetch(API_URL, {
       method: 'POST',
       body: JSON.stringify({ action, payload, initData })
     });
+    text = await res.text();
   } catch (e) {
     console.error('Fetch xatosi:', e);
     throw new Error("Serverga ulanib bo'lmadi. API_URL va Deploy da 'Anyone' tanlanganini tekshiring");
@@ -255,9 +280,10 @@ async function api(action, payload = {}) {
 
   let data;
   try {
-    data = await res.json();
+    data = JSON.parse(text);
   } catch (e) {
-    console.error('JSON xatosi:', e);
+    // Google login yoki xato sahifasi kelgan bo'lishi mumkin
+    console.error('Server javobi (JSON emas):', text.slice(0, 300));
     throw new Error("Server noto'g'ri javob qaytardi. Deploy da 'Who has access: Anyone' ekanini tekshiring");
   }
 
@@ -271,9 +297,8 @@ async function api(action, payload = {}) {
    ========================================================================= */
 
 /**
- * Sahifadagi statik matnlarni (HTML ichidagi yozuvlar va placeholder) eslab qoladi.
- * Ilova boshida, dinamik ma'lumot chiqmasdan oldin chaqiriladi.
- * Dinamik qismlar (data-dyn) va foydalanuvchi ma'lumotlari kiritilmaydi.
+ * Sahifadagi statik matnlarni (HTML dagi yozuvlar va placeholder) eslab qoladi.
+ * Dinamik elementlar bu ro'yxatga kirmaydi. Ilova boshida bir marta chaqiriladi.
  */
 function snapshotStatic() {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -281,7 +306,7 @@ function snapshotStatic() {
   while ((node = walker.nextNode())) {
     const parent = node.parentElement;
     if (!parent || !node.nodeValue.trim()) continue;
-    if (parent.closest('script, style, [data-dyn]')) continue;
+    if (parent.closest('script, style, ' + DYNAMIC_SELECTOR)) continue;
     state.staticNodes.push({ node: node, orig: node.nodeValue });
   }
   document.querySelectorAll('[placeholder]').forEach(el =>
@@ -289,12 +314,14 @@ function snapshotStatic() {
 }
 
 /**
- * Statik matnlarni joriy tilga o'tkazadi va HTML tilini yangilaydi.
+ * Statik matnlarni joriy tilga o'tkazadi, panel sarlavhasini qayta chizadi.
  */
 function applyStatic() {
   state.staticNodes.forEach(({ node, orig }) => { node.nodeValue = L(orig); });
   state.staticAttrs.forEach(({ el, orig }) => el.setAttribute('placeholder', L(orig)));
   document.documentElement.lang = state.lang === 'kril' ? 'uz-Cyrl' : 'uz-Latn';
+  renderPanel();
+  syncQtyLabel();
 }
 
 // Har bir tab ochilganda yuklanadigan ma'lumot
@@ -325,6 +352,7 @@ function refreshCurrent() {
   return loaders[state.currentTab]?.().catch(err => toast(err.message));
 }
 
+// Pastki menyu va "data-tab" tugmalari
 document.querySelectorAll('[data-tab]').forEach(btn =>
   btn.addEventListener('click', () => showTab(btn.dataset.tab)));
 
@@ -334,15 +362,15 @@ document.querySelectorAll('[data-tab]').forEach(btn =>
    ========================================================================= */
 
 /**
- * Profilni yuklaydi, tilni qo'llaydi, kasb va profil kartasini chizadi.
+ * Profilni yuklaydi: tilni qo'llaydi, profil kartasi va kasb ro'yxatini chizadi.
  */
 async function loadProfile() {
   const p = await api('profile');
   state.profile = p;
   state.lang = p.til === 'kril' ? 'kril' : 'lotin';
+  $('#langSelect').value = state.lang;
   applyStatic();
 
-  $('#langSelect').value = state.lang;
   $('#userName').textContent = p.ism;
 
   const av = $('#avatar');
@@ -392,33 +420,29 @@ function syncQtyLabel() {
 }
 
 // Kasb o'zgarganda serverga saqlanadi
-$('#kasbSelect').addEventListener('change', async e => {
+$('#kasbSelect').addEventListener('change', e => {
   const kasb = e.target.value;
   if (!kasb) return toast('Kasbni tanlang');
-  try {
+  busy(null, async () => {
     await api('setKasb', { kasb });
     toast('Kasb saqlandi');
     await loadProfile();
-  } catch (err) {
-    toast(err.message);
-  }
+  });
 });
 
 // Birlik o'zgarganda miqdor yorlig'i yangilanadi
 $('#unitSelect').addEventListener('change', syncQtyLabel);
 
 // Ilova tili o'zgarganda serverga saqlanadi va ekran darhol o'zgaradi
-$('#langSelect').addEventListener('change', async e => {
+$('#langSelect').addEventListener('change', e => {
   const til = e.target.value === 'kril' ? 'kril' : 'lotin';
-  try {
+  busy(null, async () => {
     await api('setLang', { til });
     state.lang = til;
     applyStatic();
     await refreshCurrent();
     toast(til === 'kril' ? 'Тил ўзгарди' : "Til o'zgardi");
-  } catch (err) {
-    toast(err.message);
-  }
+  });
 });
 
 
@@ -444,7 +468,7 @@ async function loadProducts() {
 }
 
 /**
- * Profil bo'limidagi mahsulotlar ro'yxatini (nomi, narxi va tugmalar bilan) chizadi.
+ * Profil bo'limidagi mahsulotlar ro'yxatini (nomi, narxi, tugmalar bilan) chizadi.
  */
 function renderProducts() {
   $('#productsList').innerHTML = state.products.length
@@ -476,37 +500,35 @@ async function saveProduct(name, narx) {
   return r.product.nomi;
 }
 
-// Profil bo'limida yangi mahsulot (nomi va narxi bilan) qo'shish
-$('#addProductBtn').addEventListener('click', async () => {
+// Profil bo'limida yangi mahsulot qo'shish
+$('#addProductBtn').addEventListener('click', e => {
   const name = $('#newProductInput').value.trim();
   const narx = $('#newProductPrice').value;
   if (!name) return toast('Mahsulot nomini yozing');
-  try {
+  busy(e.currentTarget, async () => {
     await saveProduct(name, narx);
     $('#newProductInput').value = '';
     $('#newProductPrice').value = '';
     toast('Mahsulot saqlandi');
-  } catch (err) {
-    toast(err.message);
-  }
+  });
 });
 
 // Mahsulot ro'yxatidagi "Narxni o'zgartirish" va "O'chirish" tugmalari
-$('#productsList').addEventListener('click', async e => {
+$('#productsList').addEventListener('click', e => {
   const editId = e.target.closest('[data-edit-price]')?.dataset.editPrice;
   const delId = e.target.closest('[data-del-prod]')?.dataset.delProd;
 
   if (editId) return openPriceModal(editId);
 
   if (delId) {
-    if (!(await ask("Mahsulot ro'yxatdan o'chirilsinmi?"))) return;
-    try {
-      await api('deleteProduct', { id: delId });
-      toast("O'chirildi");
-      await loadProducts();
-    } catch (err) {
-      toast(err.message);
-    }
+    ask("Mahsulot ro'yxatdan o'chirilsinmi?").then(ok => {
+      if (!ok) return;
+      busy(null, async () => {
+        await api('deleteProduct', { id: delId });
+        toast("O'chirildi");
+        await loadProducts();
+      });
+    });
   }
 });
 
@@ -535,25 +557,19 @@ function closePriceModal() {
 $('#priceCancel').addEventListener('click', closePriceModal);
 
 // Yangi narxni serverga saqlaydi
-$('#priceOk').addEventListener('click', async () => {
+$('#priceOk').addEventListener('click', e => {
   if (!state.priceTarget) return closePriceModal();
 
   const raw = $('#priceInput').value.trim();
   const narx = Number(raw);
   if (raw === '' || !(narx >= 0)) return toast("Narxni to'g'ri kiriting");
 
-  const btn = $('#priceOk');
-  btn.disabled = true;
-  try {
+  busy(e.currentTarget, async () => {
     await api('updateProductPrice', { id: state.priceTarget.id, narx: narx });
     toast('Narx saqlandi');
     closePriceModal();
     await loadProducts();
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 
 
@@ -586,7 +602,7 @@ async function loadSales() {
   }).join('') : `<p class="empty">${L("Hozircha savdo yo'q")}</p>`;
 }
 
-// Mahsulot tanlanganda uning narxi avtomatik qo'yiladi (o'zgartirish mumkin)
+// Mahsulot tanlanganda uning saqlangan narxi avtomatik qo'yiladi (o'zgartirish mumkin)
 $('#productSelect').addEventListener('change', e => {
   const p = state.products.find(x => x.nomi === e.target.value);
   if (p && p.narx) $('#saleForm').narx.value = p.narx;
@@ -597,11 +613,12 @@ $('#newProdBtn').addEventListener('click', () => {
   $('#newProdRow').classList.toggle('hidden');
 });
 
-// Savdo formasidan yangi mahsulotni (narxi bilan) saqlash va tanlab qo'yish
-$('#salesProdSave').addEventListener('click', async () => {
+// Savdo formasidan yangi mahsulotni (narxi bilan) saqlab, tanlab qo'yish
+$('#salesProdSave').addEventListener('click', e => {
   const name = $('#salesProdInput').value.trim();
   if (!name) return toast('Mahsulot nomini yozing');
-  try {
+
+  busy(e.currentTarget, async () => {
     const saved = await saveProduct(name, $('#salesProdPrice').value);
     $('#productSelect').value = saved;
     $('#productSelect').dispatchEvent(new Event('change'));
@@ -609,16 +626,13 @@ $('#salesProdSave').addEventListener('click', async () => {
     $('#salesProdPrice').value = '';
     $('#newProdRow').classList.add('hidden');
     toast('Mahsulot saqlandi');
-  } catch (err) {
-    toast(err.message);
-  }
+  });
 });
 
 // Savdo formasini yuborish
-$('#saleForm').addEventListener('submit', async e => {
+$('#saleForm').addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target;
-  const btn = form.querySelector('button[type="submit"]');
 
   const payload = {
     mahsulot: $('#productSelect').value,
@@ -630,8 +644,7 @@ $('#saleForm').addEventListener('submit', async e => {
 
   if (!payload.mahsulot) return toast("Mahsulotni tanlang yoki yangisini qo'shing");
 
-  btn.disabled = true;
-  try {
+  busy(form.querySelector('button[type="submit"]'), async () => {
     const r = await api('addSale', payload);
     toast('Saqlandi: ' + som(r.total));
 
@@ -641,25 +654,21 @@ $('#saleForm').addEventListener('submit', async e => {
     updateUnitUI();
 
     await Promise.all([loadSales(), loadDashboard()]);
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 
-// Savdoni o'chirish (Sheets dan o'chirilmaydi)
-$('#salesList').addEventListener('click', async e => {
+// Savdoni o'chirish (Sheets dan o'chirilmaydi, faqat belgilanadi)
+$('#salesList').addEventListener('click', e => {
   const id = e.target.closest('[data-del-sale]')?.dataset.delSale;
   if (!id) return;
-  if (!(await ask("Savdo o'chirilsinmi?"))) return;
-  try {
-    await api('deleteSale', { id });
-    toast("O'chirildi");
-    await Promise.all([loadSales(), loadDashboard()]);
-  } catch (err) {
-    toast(err.message);
-  }
+  ask("Savdo o'chirilsinmi?").then(ok => {
+    if (!ok) return;
+    busy(null, async () => {
+      await api('deleteSale', { id });
+      toast("O'chirildi");
+      await Promise.all([loadSales(), loadDashboard()]);
+    });
+  });
 });
 
 
@@ -677,7 +686,7 @@ async function loadDebts() {
 }
 
 /**
- * A–Z harf tugmalarini yaratadi (bir marta, ilova ochilganda).
+ * A–Z harf tugmalarini yaratadi (ilova ochilganda bir marta).
  */
 function buildLetters() {
   $('#letters').innerHTML = LETTERS
@@ -720,7 +729,7 @@ function debtRow(d) {
 }
 
 /**
- * Harf va qidiruv filtrlarini qo'llab, qarzlar jadvalini alifbo tartibida chizadi.
+ * Harf va qidiruv filtrlarini qo'llab, qarzlarni alifbo tartibida chizadi.
  */
 function renderDebts() {
   const q = state.query.trim().toLowerCase();
@@ -758,21 +767,21 @@ $('#debtSearch').addEventListener('input', e => {
 });
 
 // Jadvaldagi "To'lov" va "O'chirish" tugmalari
-$('#debtRows').addEventListener('click', async e => {
+$('#debtRows').addEventListener('click', e => {
   const payId = e.target.closest('[data-pay]')?.dataset.pay;
   const delId = e.target.closest('[data-del-debt]')?.dataset.delDebt;
 
   if (payId) return openPay(payId);
 
   if (delId) {
-    if (!(await ask("Qarz yozuvi o'chirilsinmi?"))) return;
-    try {
-      await api('deleteDebt', { id: delId });
-      toast("O'chirildi");
-      await Promise.all([loadDebts(), loadDashboard()]);
-    } catch (err) {
-      toast(err.message);
-    }
+    ask("Qarz yozuvi o'chirilsinmi?").then(ok => {
+      if (!ok) return;
+      busy(null, async () => {
+        await api('deleteDebt', { id: delId });
+        toast("O'chirildi");
+        await Promise.all([loadDebts(), loadDashboard()]);
+      });
+    });
   }
 });
 
@@ -799,9 +808,10 @@ function uniqueClients() {
 }
 
 /**
- * Qarz qo'shish oynasini ochadi. Har safar yangi mijoz rejimida boshlanadi.
+ * Qarz qo'shish oynasini ochadi. Takliflar uchun mijozlar ro'yxati yangilanadi.
+ * Har safar yangi mijoz rejimida boshlanadi.
  */
-function openDebtModal() {
+async function openDebtModal() {
   state.pick = null;
   $('#debtForm').reset();
   $('#mijozInput').value = '';
@@ -809,6 +819,13 @@ function openDebtModal() {
   showNewClient(true);
   $('#debtModal').classList.remove('hidden');
   $('#mijozInput').focus();
+
+  // Takliflar bosh sahifadan ochilganda ham ishlashi uchun ro'yxatni yangilaymiz
+  try {
+    state.debts = await api('debts');
+  } catch (err) {
+    // Ro'yxat yuklanmasa, oldingi ma'lumot bilan davom etamiz
+  }
 }
 
 /**
@@ -840,7 +857,7 @@ function pickClient(c) {
   $('#debtForm').summa.focus();
 }
 
-// "+ Qarz qo'shish" tugmalari
+// "+ Qarz qo'shish" tugmalari (bosh sahifa va qarzlar bo'limi)
 document.querySelectorAll('.open-debt').forEach(b =>
   b.addEventListener('click', openDebtModal));
 
@@ -884,11 +901,10 @@ $('#unpickBtn').addEventListener('click', () => {
   $('#mijozInput').focus();
 });
 
-// Qarzni saqlash. Sana saqlash paytidagi bugungi sana bo'ladi
-$('#debtForm').addEventListener('submit', async e => {
+// Qarzni saqlash. Sana serverda saqlash paytidagi bugungi sana bo'ladi
+$('#debtForm').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
-  const btn = f.querySelector('button[type="submit"]');
 
   const payload = state.pick
     ? { mijoz: state.pick.mijoz, telefon: state.pick.telefon, summa: f.summa.value, izoh: '' }
@@ -901,17 +917,12 @@ $('#debtForm').addEventListener('submit', async e => {
 
   if (!payload.mijoz) return toast('Ism familiyani kiriting');
 
-  btn.disabled = true;
-  try {
+  busy(f.querySelector('button[type="submit"]'), async () => {
     await api('addDebt', payload);
     toast('Qarz saqlandi');
     closeDebtModal();
     await Promise.all([loadDebts(), loadDashboard()]);
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 
 
@@ -949,24 +960,18 @@ $('#payFull').addEventListener('click', () => {
 });
 
 // To'lovni saqlash
-$('#payOk').addEventListener('click', async () => {
+$('#payOk').addEventListener('click', e => {
   if (!state.payTarget) return closePay();
 
   const amount = Number($('#payInput').value);
   if (!(amount > 0)) return toast("Summani to'g'ri kiriting");
 
-  const btn = $('#payOk');
-  btn.disabled = true;
-  try {
+  busy(e.currentTarget, async () => {
     const r = await api('payDebt', { id: state.payTarget.id, amount });
     toast(r.holat === 'yopildi' ? "Qarz to'liq yopildi ✅" : 'Qoldiq: ' + som(r.qoldiq));
     closePay();
     await Promise.all([loadDebts(), loadDashboard()]);
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
+  });
 });
 
 
@@ -1003,17 +1008,32 @@ async function loadStats() {
       <div class="item-side"><b class="green">${fmt(p.total)}</b></div>
     </div>`).join('') : `<p class="empty">${L("Ma'lumot yo'q")}</p>`;
 
-  if (state.statMode === 'day') await loadDaily(state.statMonth);
-  else renderMonthPanel();
+  if (state.statMode === 'day' && state.statMonth) await loadDaily(state.statMonth);
+  else renderPanel();
+}
+
+/**
+ * Panelni joriy rejimga ko'ra chizadi: oylik (12 oy) yoki kunlik.
+ * Sarlavha va tugma matni ham shu yerda tilga mos qo'yiladi.
+ */
+function renderPanel() {
+  if (state.statMode === 'day' && state.daily) return renderDailyPanel();
+  if (state.stats) return renderMonthPanel();
+
+  $('#panelTitle').textContent = L("So'nggi 12 oy");
+  $('#panelToggle').textContent = L('📅 Kunlik');
+  $('#statsPanel').innerHTML = `<p class="empty">${L('Yuklanmoqda...')}</p>`;
 }
 
 /**
  * So'nggi 12 oy panelini chizadi: eng yangi oy yuqorida, eng eski pastda.
+ * Har oy bosilganda shu oyning kunlik statistikasi ochiladi.
  */
 function renderMonthPanel() {
   $('#panelTitle').textContent = L("So'nggi 12 oy");
   $('#panelToggle').textContent = L('📅 Kunlik');
 
+  // Serverda oylar eng eskidan yangisiga qarab keladi, ekranda teskarisi ko'rsatiladi
   const months = state.stats.months.slice().reverse();
   const max = Math.max(1, ...months.map(m => m.total));
 
@@ -1030,14 +1050,14 @@ function renderMonthPanel() {
  * @param {string} month - oy (yyyy-MM)
  */
 async function loadDaily(month) {
+  state.daily = await api('dailyStats', { month: month });
   state.statMonth = month;
   state.statMode = 'day';
-  state.daily = await api('dailyStats', { month: month });
   renderDailyPanel();
 }
 
 /**
- * Kunlik panelni chizadi: oyning jami va har kun, eng yangi kun yuqorida.
+ * Kunlik panelni chizadi: oyning jami summasi va har kun, eng yangi kun yuqorida.
  */
 function renderDailyPanel() {
   const d = state.daily;
@@ -1058,30 +1078,26 @@ function renderDailyPanel() {
 }
 
 // Panel sarlavhasidagi tugma: kunlik ↔ oylik ko'rinish
-$('#panelToggle').addEventListener('click', async () => {
-  try {
+$('#panelToggle').addEventListener('click', () => {
+  busy(null, async () => {
     if (state.statMode === 'day') {
       state.statMode = 'month';
-      renderMonthPanel();
-    } else {
-      const months = state.stats?.months || [];
-      const current = months.length ? months[months.length - 1].label : '';
-      if (current) await loadDaily(current);
+      renderPanel();
+      return;
     }
-  } catch (err) {
-    toast(err.message);
-  }
+    if (!state.stats) await loadStats();
+    const months = state.stats?.months || [];
+    if (!months.length) return;
+    // Oxirgi element joriy oy
+    await loadDaily(months[months.length - 1].label);
+  });
 });
 
 // Oylar ro'yxatidan oy tanlanganda shu oyning kunlik statistikasi ochiladi
-$('#statsPanel').addEventListener('click', async e => {
+$('#statsPanel').addEventListener('click', e => {
   const m = e.target.closest('[data-month]')?.dataset.month;
   if (!m) return;
-  try {
-    await loadDaily(m);
-  } catch (err) {
-    toast(err.message);
-  }
+  busy(null, () => loadDaily(m));
 });
 
 
@@ -1093,12 +1109,13 @@ $('#statsPanel').addEventListener('click', async e => {
  * Ilova ochilganda bajariladigan asosiy qadamlar.
  */
 (async function init() {
-  snapshotStatic();          // statik matnlarni tarjima uchun eslab qolamiz
+  snapshotStatic();
   initTheme();
   tg?.ready();
   tg?.expand();
   buildLetters();
 
+  // Telegram ichida ochilmagan bo'lsa, imzo bo'lmaydi
   if (!initData) {
     showError("Bu ilova faqat Telegram bot ichidan ochiladi. Botga /start yuboring.");
     return;
